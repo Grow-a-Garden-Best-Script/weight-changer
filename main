@@ -1,0 +1,259 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+
+local originalData = {}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "PetSizeWeightChanger"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 320, 0, 280)
+frame.Position = UDim2.new(0.5, -160, 0.5, -140)
+frame.BackgroundColor3 = Color3.fromRGB(18, 18, 18)  -- Dark realistic dark gray
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Name = "PetSizeFrame"
+frame.Parent = gui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 16)
+frameCorner.Parent = frame
+
+local frameStroke = Instance.new("UIStroke")
+frameStroke.Color = Color3.fromRGB(60, 60, 60)
+frameStroke.Thickness = 1
+frameStroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 38)
+title.Position = UDim2.new(0, 0, 0, 10)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 24
+title.TextColor3 = Color3.fromRGB(200, 230, 230)
+title.Text = "Pet Weight Changer"
+title.TextXAlignment = Enum.TextXAlignment.Center
+title.Parent = frame
+
+local exitBtn = Instance.new("TextButton")
+exitBtn.Size = UDim2.new(0, 30, 0, 30)
+exitBtn.Position = UDim2.new(1, -40, 0, 10)
+exitBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+exitBtn.Text = "✕"
+exitBtn.Font = Enum.Font.GothamBold
+exitBtn.TextSize = 22
+exitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+Instance.new("UICorner", exitBtn).CornerRadius = UDim.new(0, 6)
+exitBtn.Parent = frame
+
+exitBtn.MouseEnter:Connect(function()
+	TweenService:Create(exitBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(255, 70, 70)}):Play()
+end)
+exitBtn.MouseLeave:Connect(function()
+	TweenService:Create(exitBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(180, 50, 50)}):Play()
+end)
+exitBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+local petInfoLabel = Instance.new("TextLabel")
+petInfoLabel.Size = UDim2.new(0.9, 0, 0, 30)
+petInfoLabel.Position = UDim2.new(0.05, 0, 0, 60)
+petInfoLabel.BackgroundTransparency = 1
+petInfoLabel.Font = Enum.Font.Gotham
+petInfoLabel.TextSize = 18
+petInfoLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+petInfoLabel.Text = "No pet equipped"
+petInfoLabel.TextXAlignment = Enum.TextXAlignment.Center
+petInfoLabel.Parent = frame
+
+local inputBox = Instance.new("TextBox")
+inputBox.Size = UDim2.new(0.8, 0, 0, 40)
+inputBox.Position = UDim2.new(0.1, 0, 0, 100)
+inputBox.PlaceholderText = "Weight (1 - 1000)"
+inputBox.Font = Enum.Font.Gotham
+inputBox.TextSize = 18
+inputBox.TextColor3 = Color3.fromRGB(245, 245, 245)
+inputBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+Instance.new("UICorner", inputBox).CornerRadius = UDim.new(0, 8)
+inputBox.Parent = frame
+
+local function createButton(text, pos, bgColor)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0.8, 0, 0, 40)
+	btn.Position = pos
+	btn.BackgroundColor3 = bgColor
+	btn.Text = text
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 18
+	btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+	btn.Parent = frame
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = bgColor:lerp(Color3.fromRGB(170, 255, 255), 0.3)}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = bgColor}):Play()
+	end)
+
+	return btn
+end
+
+local applyBtn = createButton("Apply Weight", UDim2.new(0.1, 0, 0, 150), Color3.fromRGB(20, 130, 130))
+local resetBtn = createButton("Reset Weight", UDim2.new(0.1, 0, 0, 200), Color3.fromRGB(150, 40, 40))
+
+local function getEquippedPetTool()
+	local char = player.Character or player.CharacterAdded:Wait()
+	for _, tool in pairs(char:GetChildren()) do
+		if tool:IsA("Tool") then
+			return tool
+		end
+	end
+	return nil
+end
+
+local function setPetSize(petTool, scale)
+	if petTool:IsA("Model") then
+		pcall(function() petTool:ScaleTo(scale) end)
+	elseif petTool:IsA("Tool") then
+		for _, obj in ipairs(petTool:GetChildren()) do
+			if obj:IsA("Model") then
+				pcall(function() obj:ScaleTo(scale) end)
+			elseif obj:IsA("BasePart") then
+				local mesh = obj:FindFirstChildOfClass("SpecialMesh")
+				if mesh then
+					mesh.Scale = Vector3.new(scale, scale, scale)
+				else
+					obj.Size = Vector3.new(scale, scale, scale)
+				end
+			end
+		end
+	end
+end
+
+local function updatePetNameWithWeight(tool, weight)
+	local name = tool.Name
+	if name:find("%[%d+%.?%d* KG%]") then
+		tool.Name = name:gsub("%[%d+%.?%d* KG%]", string.format("[%.2f KG]", weight))
+	else
+		tool.Name = name .. string.format(" [%.2f KG]", weight)
+	end
+end
+
+local function removeWeightFromName(name)
+	return (name:gsub("%s*%[%d+%.?%d* KG%]", ""))
+end
+
+local function saveOriginalData(tool)
+	if not originalData[tool] then
+		local originalScale = 1
+		for _, obj in ipairs(tool:GetChildren()) do
+			if obj:IsA("BasePart") then
+				local mesh = obj:FindFirstChildOfClass("SpecialMesh")
+				if mesh then
+					originalScale = mesh.Scale.X
+				else
+					originalScale = obj.Size.X
+				end
+				break
+			end
+		end
+		local weight = tonumber(tool.Name:match("%[(%d+%.?%d*) KG%]")) or originalScale
+		originalData[tool] = {
+			scale = originalScale,
+			weight = weight,
+			name = removeWeightFromName(tool.Name)
+		}
+	end
+end
+
+local function updatePetInfoLabel()
+	local tool = getEquippedPetTool()
+	if tool then
+		saveOriginalData(tool)
+		petInfoLabel.Text = tool.Name
+	else
+		petInfoLabel.Text = "No pet equipped"
+	end
+end
+
+applyBtn.MouseButton1Click:Connect(function()
+	local input = tonumber(inputBox.Text)
+	if not input or input < 1 or input > 1000 then
+		warn("⚠ Enter a valid number between 1 and 1000.")
+		return
+	end
+	local tool = getEquippedPetTool()
+	if tool then
+		saveOriginalData(tool)
+		setPetSize(tool, input)
+		updatePetNameWithWeight(tool, input)
+		updatePetInfoLabel()
+	end
+end)
+
+resetBtn.MouseButton1Click:Connect(function()
+	local tool = getEquippedPetTool()
+	if tool and originalData[tool] then
+		local orig = originalData[tool]
+		setPetSize(tool, orig.scale)
+		tool.Name = orig.name
+		updatePetInfoLabel()
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		updatePetInfoLabel()
+	end
+end)
+
+-- DRAG FUNCTIONALITY --
+
+local dragging = false
+local dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
